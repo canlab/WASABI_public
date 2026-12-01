@@ -2,27 +2,45 @@ function [condition_names, onsets, durations, pmods] = generate_regressors(func_
     % GENERATE_REGRESSORS Generate regressors for first-level modeling in SPM.
     %
     % This function generates regressors for specified tasks in BIDS datasets.
+    % One condition is created per unique trial_type in the events file, plus
+    % one condition per trial_type for every custom onset/duration pair.
     %
     % Usage:
-    %   [condition_names, pmods] = generate_regressors(task, sub, sess, events_dat, noise_dat, R, spike_def, mdl_path, varargin)
+    %   [condition_names, onsets, durations, pmods] = generate_regressors(func_fname, events_fname, noise_fname, mdl_path, varargin)
     %
     % Inputs:
-    %   task        - The task name
-    %   events_dat  - Stimulus data (event timings and types)
-    %   noise_dat   - Noise data (nuisance regressors)
-    %   R           - Existing regression matrix
-    %   spike_def   - Definitions for spike regressors
-    %   mdl_path    - Model path where outputs will be saved
+    %   func_fname   - Path to the preprocessed functional image
+    %   events_fname - Path (wildcards allowed) to the BIDS *_events.tsv
+    %   noise_fname  - Path to the fMRIPrep confounds .tsv
+    %   mdl_path     - Model path where outputs will be saved
     %
     % Optional Key-Value Pairs:
-    %   'ons_dur', {{'onset', 'duration'}} - Cell array containing names of the onset and duration columns
+    %   'ons_dur'            - Cell array of {onset_col, duration_col} pairs in
+    %                          ADDITION to the default {'onset','duration'} pair,
+    %                          e.g. {{'ttl_2','ttl_3-ttl_2'}, {'ttl_1','ttl_4-ttl_1'}}.
+    %                          The default pair is always used exactly once, so it
+    %                          never needs to be listed here. Default: {}
+    %   'drop_trial_types'   - Cell array of trial_type values to exclude from
+    %                          modelling (e.g. {'Fixation'}). Default: {}
+    %   'psychopy_durations' - If true and the events file has a
+    %                          'duration_psychopy' column, use it as the duration
+    %                          of the default pair. Biopac-derived durations of
+    %                          Pinel audio trials span the full SOA rather than the
+    %                          stimulus and are therefore inflated. Only rows whose
+    %                          trialtype_psychopy matches trial_type are replaced,
+    %                          because the psychopy columns were attached by row
+    %                          position and can slip. Default: false (generateDSGN
+    %                          turns it on for pinellocalizer only; other tasks log
+    %                          psychopy events with different definitions).
     %
     % Outputs:
     %   condition_names - Names of the conditions used for modeling
+    %   onsets          - Cell array of onset vectors (one per condition)
+    %   durations       - Cell array of duration vectors (one per condition)
     %   pmods           - Parametric modulators, if any
     %
     % Example:
-    %   [condition_names, pmods] = generate_regressors('task1', 'sub-01', 'ses-01', stim_dat, noise_dat, R, spike_def, '/path/to/model');
+    %   [conds, ons, durs] = generate_regressors(func, '/path/*_events.tsv', confounds, '/path/to/model/', 'drop_trial_types', {'Fixation'});
     %
     % Author: Michael Sun, Ph.D.
     % Date: 10/24/2023
@@ -30,116 +48,131 @@ function [condition_names, onsets, durations, pmods] = generate_regressors(func_
     % Housekeeping
     p = inputParser;
     addRequired(p, 'func_fname', @ischar);
-    addRequired(p, 'events_dat', @is);
-    addRequired(p, 'noise_dat', @istable);
+    addRequired(p, 'events_fname', @ischar);
+    addRequired(p, 'noise_fname', @ischar);
     addRequired(p, 'mdl_path', @ischar);
-    % Add optional ons_dur parameter with default column names 'onset' and 'duration'
-    addParameter(p, 'ons_dur', {{'onset', 'duration'}}, @(x) iscell(x) && all(cellfun(@(y) iscell(y) && length(y) == 2, x)));
-    
-    % Parse the inputs
-    parse(p, events_dat, noise_dat, mdl_path, varargin{:});
- 
-    % Retrieve ons_dur argument
-    ons_dur={{'onset', 'duration'}};
-    for i = 2:numel(p.Results.ons_dur)+1
-        ons_dur{i} = p.Results.ons_dur{i-1};
+    addParameter(p, 'ons_dur', {}, @(x) iscell(x) && all(cellfun(@(y) iscell(y) && numel(y) == 2, x)));
+    addParameter(p, 'drop_trial_types', {}, @(x) iscellstr(x) || isstring(x));
+    addParameter(p, 'psychopy_durations', false, @islogical);
+    parse(p, func_fname, events_fname, noise_fname, mdl_path, varargin{:});
+
+    [sub, ses, run, ~] = getBIDSSubSesRunTask(mdl_path);
+
+    %% 0. Import events
+    events_file = dir(events_fname);
+    if isempty(events_file)
+        error('generate_regressors:noEvents', 'No events file found matching %s', events_fname);
+    elseif numel(events_file) > 1
+        error('generate_regressors:ambiguousEvents', 'More than one events file matches %s', events_fname);
+    end
+    events_dat = readtable(fullfile(events_file.folder, events_file.name), ...
+        'FileType', 'text', 'Delimiter', '\t', 'TreatAsMissing', {'n/a', 'NaN'});
+
+    % Biopac-derived audio durations span the whole SOA; prefer the psychopy-logged stimulus duration.
+    if p.Results.psychopy_durations && ismember('duration_psychopy', events_dat.Properties.VariableNames)
+        dur_psy = events_dat.duration_psychopy;
+        if iscell(dur_psy), dur_psy = str2double(dur_psy); end
+        use = ~isnan(dur_psy);
+        if ismember('trialtype_psychopy', events_dat.Properties.VariableNames)
+            % psychopy columns were attached by row position; only trust rows whose labels agree
+            use = use & strcmp(strtrim(string(events_dat.trialtype_psychopy)), strtrim(string(events_dat.trial_type)));
+        end
+        events_dat.duration(use) = dur_psy(use);
+        fprintf('generate_regressors: using duration_psychopy for %d/%d events.\n', nnz(use), height(events_dat));
     end
 
-    [sub, ses, run, ~]=getBIDSSubSesRunTask(mdl_path);
-    events_dat=importBIDSfile(events_fname);
+    % Exclude requested trial types (e.g. Fixation) and events without a valid onset.
+    drop = ismember(string(events_dat.trial_type), string(p.Results.drop_trial_types)) | isnan(events_dat.onset);
+    events_dat(drop, :) = [];
 
-    % Begin extracting regressors:
+    %% 1. Build the onset/duration column pairs: default pair exactly once, then any custom pairs.
+    ons_dur = [{{'onset', 'duration'}}, p.Results.ons_dur(:)'];
+    [~, keep] = unique(cellfun(@(c) strjoin(c, '|'), ons_dur, 'UniformOutput', false), 'stable');
+    ons_dur = ons_dur(keep);
+
+    valid = true(1, numel(ons_dur));
     for i = 1:numel(ons_dur)
-        % Check if onset and duration columns exist
         if ~ismember(ons_dur{i}{1}, events_dat.Properties.VariableNames)
-            warning(sprintf('The onset column specified: %s does not exist in the events data. Skipping this regressor.', ons_dur{i}{1}));
-            ons_dur(i)=[];
-        
+            if i == 1
+                error('generate_regressors:noOnset', 'The events file has no onset column.');
+            end
+            warning('The onset column specified: %s does not exist in the events data. Skipping this regressor.', ons_dur{i}{1});
+            valid(i) = false;
         elseif ~ismember(ons_dur{i}{2}, events_dat.Properties.VariableNames)
             % Duration column does not exist, so we need to create it
-            warning(sprintf('The duration column specified: %s does not exist in the events data. Attempting to compute it mathematically.', ons_dur{i}{2}));
+            warning('The duration column specified: %s does not exist in the events data. Attempting to compute it mathematically.', ons_dur{i}{2});
             try
-                % Attempt to calculate the duration using the expression provided
                 events_dat.(ons_dur{i}{2}) = calculate_duration_from_expression(ons_dur{i}{2}, events_dat);
             catch ME
-                % If there's an error, rethrow it with more context
-                error('Error calculating duration: %s. Skipping this regressor.', ME.message);
-                ons_dur(i)=[];
+                warning('Error calculating duration: %s. Skipping this regressor.', ME.message);
+                valid(i) = false;
             end
         end
     end
+    ons_dur = ons_dur(valid);
 
-    
-    %% 1. Set Conditions/Regressors in accordance to your _task.tsv file.
-    
-    % Create IV Design structure
-    
-    % Read-in any files and parse any trial_type, or ttl* columns
-    
-    % Create one struct for every trial_type, with fields: 
-    %   name: {{'trial_type1'}}
-    %   onset: {{[1 2 3 4 ...]}}
-    %   duration: {{[1 1 1 1 ...]}}
-
-    % Example:
-    unique_conditions = unique(events_dat.trial_type); % assuming 'trial_type' is a column in your stim_dat table
+    %% 2. Set Conditions/Regressors in accordance to the _events.tsv file.
+    % One struct per trial_type, with fields:
+    %   name: {{'trial_type1'}}, onset: {{[1 2 3 4 ...]}}, duration: {{[1 1 1 1 ...]}}
+    trial_types = cellstr(string(events_dat.trial_type));
+    unique_conditions = unique(trial_types);
     conditions_struct = struct;
     for i = 1:length(unique_conditions)
         condition_name = matlab.lang.makeValidName(unique_conditions{i});
         conditions_struct.(condition_name) = struct('name', {{condition_name}}, 'onset', {{[]}}, 'duration', {{[]}});
     end
 
-    %% 2. Fill-out the SPM style design-obj
-    % varargin can represent onset-duration column pairings from the
-    % events_dat to generate further optional regressors.
-    % generate all possible onset and duration condition .mat files, but
-    % only put in DSGN.conditions either the default or what is
-    % user-specified.
+    %% 3. Fill-out the SPM style design-obj
     numberOfTrials = height(events_dat);
     display([sub, ses, run])
     disp(numberOfTrials)
+    n_default = 0;   % events written through the default onset/duration pair
     for trial = 1:numberOfTrials
-
-        for i=1:numel(ons_dur)
-            if ~isnan(events_dat.(ons_dur{i}{1})(trial)) && ~isnan(events_dat.(ons_dur{i}{2})(trial))
-                % For custom onsets and durations, check to ensure that valid onsets and durations exist for that trial.
+        for i = 1:numel(ons_dur)
+            this_onset = events_dat.(ons_dur{i}{1})(trial);
+            this_dur = events_dat.(ons_dur{i}{2})(trial);
+            if ~isnan(this_onset) && ~isnan(this_dur)
+                % For custom onsets and durations, a valid onset and duration must exist for that trial.
                 if ~strcmpi(ons_dur{i}{1}, 'onset')
-                    condition_name = [matlab.lang.makeValidName(events_dat.trial_type{trial}), '_', ons_dur{i}{1}]; % New, separate name.
+                    condition_name = [matlab.lang.makeValidName(trial_types{trial}), '_', ons_dur{i}{1}]; % New, separate name.
                     if ~isfield(conditions_struct, condition_name)
                         conditions_struct.(condition_name) = struct('name', {{condition_name}}, 'onset', {{[]}}, 'duration', {{[]}});
                     end
                 else
-                    condition_name = matlab.lang.makeValidName(events_dat.trial_type{trial});
+                    condition_name = matlab.lang.makeValidName(trial_types{trial});
+                    n_default = n_default + 1;
                 end
-                conditions_struct.(condition_name).onset{1} = [conditions_struct.(condition_name).onset{1}, events_dat.(ons_dur{i}{1})(trial)];
-                conditions_struct.(condition_name).duration{1} = [conditions_struct.(condition_name).duration{1}, events_dat.(ons_dur{i}{2})(trial)];
+                conditions_struct.(condition_name).onset{1} = [conditions_struct.(condition_name).onset{1}, this_onset];
+                conditions_struct.(condition_name).duration{1} = [conditions_struct.(condition_name).duration{1}, this_dur];
             end
         end
     end
 
-    % Perhaps purge any redundant conditions here
+    % Sanity checks: catch doubled, mis-timed or dropped events before they reach SPM.
+    n_expected = sum(~isnan(events_dat.onset) & ~isnan(events_dat.duration));
+    validate_regressors(conditions_struct, events_dat, n_default, n_expected);
 
     % Purge any conditions that don't have any onsets
     condition_names = fieldnames(conditions_struct);
     for i = 1:length(condition_names)
-        fieldName = condition_names{i}; % Get the name of the current field
-        if isempty(conditions_struct.(fieldName).onset{1}) % Check if the 'onset' field is empty
-            conditions_struct = rmfield(conditions_struct, fieldName); % Remove the field
+        fieldName = condition_names{i};
+        if isempty(conditions_struct.(fieldName).onset{1})
+            conditions_struct = rmfield(conditions_struct, fieldName);
         end
     end
 
-    %% 3. Save condition structs
+    %% 4. Save condition structs
     condition_names = fieldnames(conditions_struct);
-    onsets={};
-    durations={};
+    onsets = {};
+    durations = {};
     for i = 1:length(condition_names)
         condition_name = condition_names{i};
         tempStruct = conditions_struct.(condition_name);
-        onsets{i}=conditions_struct.(condition_name).onset{1};
-        durations{i}=conditions_struct.(condition_name).duration{1};
+        onsets{i} = tempStruct.onset{1};
+        durations{i} = tempStruct.duration{1};
         save(fullfile(mdl_path, [condition_name, '.mat']), '-struct', 'tempStruct');
     end
-    
+
     %% 5. create noise vector design
     % Input noise regressor options into noiseopts if desired.
     [R, R_hdr, n_spikes, n_spike_pct] = create_noise_regressors(func_fname, noise_fname);
@@ -152,11 +185,38 @@ function [condition_names, onsets, durations, pmods] = generate_regressors(func_
     % Configure pmods
     pmods = {};
     % pmods={'intensity', 'valence', 'comfort'};
-   
+
 end
-    
+
 
 %% Helper Functions:
+function validate_regressors(conditions_struct, events_dat, n_default, n_expected)
+    % Errors on malformed regressors; warns on timing oddities.
+    if n_default ~= n_expected
+        error('generate_regressors:eventCount', ...
+            'Default onset/duration pair produced %d events but the events file has %d valid events.', n_default, n_expected);
+    end
+
+    fn = fieldnames(conditions_struct);
+    for i = 1:numel(fn)
+        o = conditions_struct.(fn{i}).onset{1};
+        d = conditions_struct.(fn{i}).duration{1};
+        if numel(unique(o)) ~= numel(o)
+            error('generate_regressors:duplicateOnsets', 'Condition %s has repeated onsets (%d events, %d unique).', fn{i}, numel(o), numel(unique(o)));
+        end
+        if any(o < 0)
+            error('generate_regressors:negativeOnset', 'Condition %s has negative onsets (min %.2f s).', fn{i}, min(o));
+        end
+        if any(d <= 0)
+            error('generate_regressors:badDuration', 'Condition %s has non-positive durations.', fn{i});
+        end
+    end
+
+    if any(diff(events_dat.onset) <= 0)
+        warning('generate_regressors:nonMonotonic', 'Onsets are not strictly increasing in file order; check the event timing for this run.');
+    end
+end
+
 function export_noise_plots(func_fname, R, R_hdr)
     % This function assumes that R is a matrix with noise regressor
     % values and R_hdr is a cell array of the noise regressor names.
@@ -164,7 +224,7 @@ function export_noise_plots(func_fname, R, R_hdr)
     % Define motion-related regressor names
     motion_keywords = {'trans', 'rot', 'dvars', 'framewise_displacement', 'rmsd', 'motion'};
     spike_keywords = {'spike'};
-    
+
     % Find indices of motion-related and nuisance regressors
     motion_reg_indices = contains(R_hdr, motion_keywords);
     spike_reg_indices = contains(R_hdr, spike_keywords);
@@ -201,7 +261,7 @@ function result = calculate_duration_from_expression(expression, events_dat)
 
     % Match the expression against the pattern
     tokens = regexp(expression, pattern, 'names');
-    
+
     if isempty(tokens)
         error('The expression does not match the expected format (operand1 operator operand2).');
     end
@@ -235,5 +295,3 @@ function result = calculate_duration_from_expression(expression, events_dat)
             error(['The operator ' operator ' is not supported.']);
     end
 end
-
-

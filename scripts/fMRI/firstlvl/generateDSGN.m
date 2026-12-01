@@ -146,7 +146,7 @@ function DSGN = setupDesignParameters(DSGN)
     %     DSGN.convolution.dispersion: default 0, which means no dispersion derivative
 end
 
-function DSGN = processFunctionalRuns(funcs, task, DSGN)
+function DSGN = processFunctionalRuns(funcs, task, spike_def, DSGN)
     DSGN.funcnames={};
     DSGN.conditions={};
     DSGN.onsets={};
@@ -183,8 +183,22 @@ function DSGN = processFunctionalRuns(funcs, task, DSGN)
 
         % 4. Generate regressors. Call a generate_WASABI_regressors function to do most of the heavy lifting.
         % Specify alternative onset-duration columns as a tuple e.g., {'name', 'ttl_2', 'ttl_3-ttl_2'}
+        % Custom onset/duration pairs are IN ADDITION to the default
+        % {'onset','duration'} pair, which generate_regressors always uses once.
+        ons_dur = {};
+        drop_trial_types = {};
+        psychopy_durations = false;   % only Pinel has psychopy durations that match the biopac events
+
         if ismember(task, {'bodymap', 'acceptmap'})
             ons_dur={{'ttl_2','ttl_3-ttl_2'}, {'ttl_1', 'ttl_4-ttl_1'}};
+        end
+
+        if strcmpi(task, 'pinellocalizer')
+            % Blank (Fixation) trials are only present in some events files,
+            % so drop them everywhere and leave them in the implicit baseline.
+            drop_trial_types = {'Fixation'};
+            % Biopac durations of Pinel trials span the code hold (~SOA); use psychopy stimulus durations.
+            psychopy_durations = true;
         end
 
         if strcmpi(task, 'distractmap')
@@ -209,7 +223,7 @@ function DSGN = processFunctionalRuns(funcs, task, DSGN)
 
         % If you don't have pmods:
         func_fullpath=fullfile(funcs(i).folder, funcs(i).name);
-        [DSGN.conditions{end+1}, DSGN.onsets{end+1}, DSGN.durations{end+1}, ~]=generate_regressors(func_fullpath, events_fname, noise_fname, model_path, 'ons_dur', ons_dur);
+        [DSGN.conditions{end+1}, DSGN.onsets{end+1}, DSGN.durations{end+1}, ~]=generate_regressors(func_fullpath, events_fname, noise_fname, model_path, 'ons_dur', ons_dur, 'drop_trial_types', drop_trial_types, 'psychopy_durations', psychopy_durations);
 
         % 5. Generate contrasts. Call generate_WASABI_contrasts function to do most of the heavy lifting.
         DSGN = generate_contrasts(task, DSGN);

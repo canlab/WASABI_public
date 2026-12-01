@@ -113,14 +113,14 @@ function DSGN = generate_contrasts(task, DSGN)
                 {{'rightleg.*'}, 'Rightleg', [1]}
                 {{'chest.*'}, 'Chest', [1]}
                 {{'abdomen.*'} 'Abdomen', [1]}
-                {{'leftface.*' 'rightface'.* 'leftarm.*' 'rightarm.*' 'leftleg.*' 'rightleg.*' 'chest.*' 'abdomen.*'}, 'leftfaceU', [7 -1 -1 -1 -1 -1 -1 -1]}        
-                {{'leftface.*' 'rightface'.* 'leftarm.*' 'rightarm.*' 'leftleg.*' 'rightleg.*' 'chest.*' 'abdomen.*'}, 'rightfaceU', [-1 7 -1 -1 -1 -1 -1 -1]}
-                {{'leftface.*' 'rightface'.* 'leftarm.*' 'rightarm.*' 'leftleg.*' 'rightleg.*' 'chest.*' 'abdomen.*'}, 'leftarmU', [-1 -1 7 -1 -1 -1 -1 -1]}
-                {{'leftface.*' 'rightface'.* 'leftarm.*' 'rightarm.*' 'leftleg.*' 'rightleg.*' 'chest.*' 'abdomen.*'}, 'rightarmU', [-1 -1 -1 7 -1 -1 -1 -1]}
-                {{'leftface.*' 'rightface'.* 'leftarm.*' 'rightarm.*' 'leftleg.*' 'rightleg.*' 'chest.*' 'abdomen.*'}, 'leftlegU', [-1 -1 -1 -1 7 -1 -1 -1]}
-                {{'leftface.*' 'rightface'.* 'leftarm.*' 'rightarm.*' 'leftleg.*' 'rightleg.*' 'chest.*' 'abdomen.*'}, 'rightlegU', [-1 -1 -1 -1 -1 7 -1 -1]}
-                {{'leftface.*' 'rightface'.* 'leftarm.*' 'rightarm.*' 'leftleg.*' 'rightleg.*' 'chest.*' 'abdomen.*'}, 'chestU', [-1 -1 -1 -1 -1 -1 7 -1]}
-                {{'leftface.*' 'rightface'.* 'leftarm.*' 'rightarm.*' 'leftleg.*' 'rightleg.*' 'chest.*' 'abdomen.*'}, 'abdomenU', [-1 -1 -1 -1 -1 -1 -1 7]}
+                {{'leftface.*' 'rightface.*' 'leftarm.*' 'rightarm.*' 'leftleg.*' 'rightleg.*' 'chest.*' 'abdomen.*'}, 'leftfaceU', [7 -1 -1 -1 -1 -1 -1 -1]}        
+                {{'leftface.*' 'rightface.*' 'leftarm.*' 'rightarm.*' 'leftleg.*' 'rightleg.*' 'chest.*' 'abdomen.*'}, 'rightfaceU', [-1 7 -1 -1 -1 -1 -1 -1]}
+                {{'leftface.*' 'rightface.*' 'leftarm.*' 'rightarm.*' 'leftleg.*' 'rightleg.*' 'chest.*' 'abdomen.*'}, 'leftarmU', [-1 -1 7 -1 -1 -1 -1 -1]}
+                {{'leftface.*' 'rightface.*' 'leftarm.*' 'rightarm.*' 'leftleg.*' 'rightleg.*' 'chest.*' 'abdomen.*'}, 'rightarmU', [-1 -1 -1 7 -1 -1 -1 -1]}
+                {{'leftface.*' 'rightface.*' 'leftarm.*' 'rightarm.*' 'leftleg.*' 'rightleg.*' 'chest.*' 'abdomen.*'}, 'leftlegU', [-1 -1 -1 -1 7 -1 -1 -1]}
+                {{'leftface.*' 'rightface.*' 'leftarm.*' 'rightarm.*' 'leftleg.*' 'rightleg.*' 'chest.*' 'abdomen.*'}, 'rightlegU', [-1 -1 -1 -1 -1 7 -1 -1]}
+                {{'leftface.*' 'rightface.*' 'leftarm.*' 'rightarm.*' 'leftleg.*' 'rightleg.*' 'chest.*' 'abdomen.*'}, 'chestU', [-1 -1 -1 -1 -1 -1 7 -1]}
+                {{'leftface.*' 'rightface.*' 'leftarm.*' 'rightarm.*' 'leftleg.*' 'rightleg.*' 'chest.*' 'abdomen.*'}, 'abdomenU', [-1 -1 -1 -1 -1 -1 -1 7]}
                 {{{'left.*'} {'right.*'}}, 'L_v_R Move', [1 -1]}
             };
         case 'acceptmap'
@@ -130,8 +130,8 @@ function DSGN = generate_contrasts(task, DSGN)
             };
         case 'distractmap'
             task_contrasts.distractmap = { 
-                {{'.*back.*'}, 'avg_'}}
-                {{'.*_ttl_1'}, 'avgStim'}}
+                {{'.*back.*'}, 'avg_'}
+                {{'.*_ttl_1'}, 'avgStim'}
                 {{'.*1back.*'}, 'avg1back'}
                 {{'.*2back.*'}, 'avg2back'}
                 {{['[Rr]est_[Ss]tim']}, ''}
@@ -181,51 +181,11 @@ function DSGN = generate_contrasts(task, DSGN)
             %         contrasts{8} = {{'rest_heat'} {'rest_noheat'}};  contrastnames{8} = 'rest_heat_v_noheat';
 
         case 'pinellocalizer'
-            task_contrasts.pinellocalizer = { 
-                {{'.*leftface'}, 'avgLeftface', [1]} 
-                {{'.*rightface'}, 'avgRightface', [1]} 
-            };
-
-            contrasts{1} = {{'Check'}};                                                     contrastnames{1} = 'CheckAvg';
-            contrasts{2} = {{'HCheck' 'VCheck' 'VRClick' 'VLClick' 'VLang' 'VComp'}};       contrastnames{2} = 'VisAvg';
-            contrasts{3} = {{'ARClick' 'ALClick' 'ALang' 'AComp'}};                         contrastnames{3} = 'AudAvg';
-            contrasts{4} = {{'RClick'}};                                                    contrastnames{4} = 'RBtnAvg';
-            contrasts{5} = {{'LClick'}};                                                    contrastnames{5} = 'LBtnAvg';
-            contrasts{6} = {{'Comp'}};                                                      contrastnames{6} = 'CompAvg';
-            contrasts{7} = {{'Click'}};                                                     contrastnames{7} = 'MotorAvg';
-            contrasts{8} = {{'Lang'}};                                                      contrastnames{8} = 'LangAvg';
-            contrasts{9} = {{'HCheck'}};                                                    contrastnames{9} = 'HCheckAvg';
-            contrasts{10} = {{'VCheck'}};                                                   contrastnames{10} = 'VCheckAvg';
-            % Its quite risky to depend on the contrast shortcuts, so I will specify them deliberately
-    %         conditions = {{'HCheck', 'VCheck','VRClick','VLClick','VLang','VComp','ARClick','ALClick','ALang','AComp'}};
-            conditions = {{'HCheck'}, {'VCheck'},{'VRClick'},{'VLClick'},{'VLang'},{'VComp'},{'ARClick'},{'ALClick'},{'ALang'},{'AComp'}};
-            [contrasts{11:36}]=deal(conditions)
-            contrastweights{11} = [0 0 0 0 0 0 1 1 -2 0];                                         contrastnames{11} = 'AMo_v_ALa';
-            contrastweights{12} = [0 0 0 0 0 0 -1 -1 2  0];                                       contrastnames{12} = 'ALa_v_AMo';
-            contrastweights{13} = [0 0 0 0 0 0 0 0 -1 1];                                         contrastnames{13} = 'ACo_v_ALa';
-            contrastweights{14} = [0 0 0 0 0 0 0 0 1 -1];                                         contrastnames{14} = 'ALa_v_ACo';
-            contrastweights{15} = [0 0 1 1 -2 0 0 0 0 0];                                         contrastnames{15} = 'VMo_v_VLa';
-            contrastweights{16} = [0 0 -1 -1 2 0 0 0 0 0];                                        contrastnames{16} = 'VLa_v_VMo';
-            contrastweights{17} = [0 0 0 0 -1 1 0 0 0 0];                                         contrastnames{17} = 'VCo_v_VLa';
-            contrastweights{18} = [0 0 0 0 1 -1 0 0 0 0];                                         contrastnames{18} = 'VLa_v_VCo';
-            contrastweights{19} = [-1 -1 -1 -1 -1 0 1.25 1.25 1.25 1.25];                         contrastnames{19} = 'Aud_v_Vis';
-            contrastweights{20} = [1 1 1 1 1 0 -1.25 -1.25 -1.25 -1.25];                          contrastnames{20} = 'Vis_v_Aud';
-            contrastweights{21} = [0 0 1 -1 0 0 1 -1 0 0];                                        contrastnames{21} = 'RvLBtn';
-            contrastweights{22} = [0 0 -1 1 0 0 -1 1 0 0];                                        contrastnames{22} = 'LvRBtn';
-            contrastweights{23} = [0 0 -1 -1 0 2 -1 -1 0 2];                                      contrastnames{23} = 'Co_v_Mo';
-            contrastweights{24} = [0 0 1 1 0 -2 1 1 0 -2];                                        contrastnames{24} = 'Mo_v_Co';
-            contrastweights{25} = [0 0 0 0 -1 1 0 0 -1 1];                                        contrastnames{25} = 'Co_v_La';
-            contrastweights{26} = [0 0 0 0 2 -1 0 0 0 -1];                                        contrastnames{26} = 'La_v_Co';
-            contrastweights{27} = [0 0 1 1 -2 0 1 1 -2 0];                                        contrastnames{27} = 'Mo_v_La';
-            contrastweights{28} = [0 0 -1 -1 2 0 -1 -1 2 0];                                      contrastnames{28} = 'La_v_Mo';              
-            contrastweights{29} = [1 -1 0 0 0 0 0 0 0 0];                                         contrastnames{29} = 'HvVCheck';
-            contrastweights{30} = [-1 1 0 0 0 0 0 0 0 0];                                         contrastnames{30} = 'VvHCheck';
-            contrastweights{31} = [-1.5 -1.5 1 1 1 0 0 0 0 0];                                    contrastnames{31} = 'Vis_v_Check';
-            contrastweights{32} = [1.5 1.5 -1 -1 -1 0 0 0 0 0];                                   contrastnames{32} = 'Check_v_Vis';
-            contrastweights{33} = [1 1 0 0 -2 0 0 0 0 0];                                         contrastnames{33} = 'VLang_v_Check';
-            contrastweights{34} = [-1 -1 0 0 2 0 0 0 0 0];                                        contrastnames{34} = 'Check_v_VLang';
-            contrastweights{35} = [-1 -1 0 0 0 2 0 0 0 0];                                        contrastnames{35} = 'VCo_v_Check';
-            contrastweights{36} = [1 1 0 0 0 -2 0 0 0 0];                                         contrastnames{36} = 'Check_v_VCo';
+            % Specified BY CONDITION NAME as positive / negative sets (see
+            % pinellocalizer_contrasts at the bottom of this file), never by
+            % weight-vector position. Condition names are the trial_type
+            % labels generate_regressors writes (Fixation is dropped upstream).
+            task_contrasts.pinellocalizer = pinellocalizer_contrasts();
 
     end
 
@@ -240,18 +200,196 @@ function DSGN = generate_contrasts(task, DSGN)
     if isfield(task_contrasts, task)
         task_data = task_contrasts.(task);
         num_contrasts = size(task_data, 1);
-        
+
         for i = 1:num_contrasts
             contrast_info = task_data{i};
-            DSGN.contrasts{end+1} = contrast_info(1);
-            DSGN.contrastnames{end+1} = contrast_info{2};
-            if isempty(contrast_info{3})
-                DSGN.contrastweights{end+1} = ones(1, length(contrast_info{1}));
+            keywords = contrast_info{1};
+            cname = contrast_info{2};
+            if numel(contrast_info) >= 3
+                cweights = contrast_info{3};
             else
-                DSGN.contrastweights{end+1} = contrast_info{3};
+                cweights = [];
             end
+
+            % Each entry of "groups" is one condition group (a cell array of regexp
+            % keywords); weights apply PER GROUP, in order. Accepted forms:
+            %   {{'A'} {'B'}}          -> two groups (a difference when weights = [1 -1])
+            %   {'A' 'B'}, weights 1   -> ONE group: average of everything matching A or B
+            %   {'A' 'B' 'C'}, [2 -1 -1] -> a flat list with one weight per keyword is
+            %                              read as one group per keyword (the intent of
+            %                              the older bodymap/movemap entries).
+            % Previously every entry was wrapped as contrast_info(1), which made a
+            % multi-group entry ONE group of cell keywords, so only weights(1) was
+            % ever applied and "A vs B" contrasts were computed as A+B.
+            if all(cellfun(@ischar, keywords))
+                if numel(cweights) > 1 && numel(cweights) == numel(keywords)
+                    groups = cellfun(@(k) {k}, keywords, 'UniformOutput', false);
+                else
+                    groups = {keywords};
+                end
+            else
+                groups = keywords;
+            end
+
+            if isempty(cweights)
+                if numel(groups) == 2
+                    cweights = [1 -1];
+                else
+                    cweights = ones(1, numel(groups));
+                end
+            end
+            if numel(cweights) ~= numel(groups)
+                error('generate_contrasts:weightCount', ...
+                    'Contrast "%s" (task %s): %d weights for %d condition groups.', cname, task, numel(cweights), numel(groups));
+            end
+
+            DSGN.contrasts{end+1} = groups;
+            DSGN.contrastnames{end+1} = cname;
+            DSGN.contrastweights{end+1} = cweights(:)';
+        end
+
+        if numel(unique(DSGN.contrastnames)) ~= numel(DSGN.contrastnames)
+            error('generate_contrasts:duplicateNames', 'Duplicate contrast names for task %s.', task);
         end
     else
         warning('Task not recognized: %s', task);
     end
+
+    check_contrasts(DSGN, task);
+end
+
+
+function check_contrasts(DSGN, task)
+    % Sanity-check the contrasts against the conditions that actually exist in
+    % this DSGN (names of the regressors generate_regressors wrote). Warns when a
+    % group matches no condition, or when a contrast would be all-zero.
+    if ~isfield(DSGN, 'conditions') || isempty(DSGN.conditions) || isempty(DSGN.contrasts)
+        return
+    end
+    conds = {};
+    for r = 1:numel(DSGN.conditions)
+        c = DSGN.conditions{r};
+        if ischar(c), c = {c}; end
+        conds = [conds; c(:)]; %#ok<AGROW>
+    end
+    conds = unique(conds);
+
+    for k = 1:numel(DSGN.contrasts)
+        groups = DSGN.contrasts{k};
+        w = DSGN.contrastweights{k};
+        vec = zeros(1, numel(conds));
+        for g = 1:numel(groups)
+            hit = false(1, numel(conds));
+            for q = 1:numel(groups{g})
+                hit = hit | ~cellfun('isempty', regexp(conds(:)', groups{g}{q}));
+            end
+            if ~any(hit)
+                warning('generate_contrasts:noMatch', ...
+                    '%s contrast "%s": group %d (%s) matches none of the conditions in this DSGN (%s).', ...
+                    task, DSGN.contrastnames{k}, g, strjoin(groups{g}, ' | '), strjoin(conds', ', '));
+            end
+            vec(hit) = w(g);
+        end
+        if ~any(vec)
+            warning('generate_contrasts:allZero', '%s contrast "%s" would be all-zero for this DSGN.', task, DSGN.contrastnames{k});
+        end
+    end
+end
+
+
+function C = pinellocalizer_contrasts()
+    % Pinel localizer contrasts, specified by condition name.
+    %
+    % avg(name, set)         : mean of the conditions in set vs. baseline
+    % dif(name, pos, neg)    : mean(pos) - mean(neg)
+    % Every difference is "mean of positive conditions minus mean of negative
+    % conditions": weights are +1 / -1 per SET and the contrast job scales each
+    % side to sum to +/-1, so the result is balanced by construction (no
+    % hand-tuned 1.25 / 1.5 weights, and nothing depends on vector position).
+    %
+    % Contrast numbers 1-36 keep the numbering/names of the original Pinel
+    % DSGNs (con_0001 ... con_0036); 37+ are additions.
+    %
+    % Definition used for "content" conditions (matched across modalities):
+    %   visual content = VisualRClick, VisualLClick, VisualLang, VisualComp
+    %   audio  content = AudioRClick,  AudioLClick,  AudioLang,  AudioComp
+    % Checkerboards (HorizChecker, VertChecker) are pure visual stimulation
+    % with no audio counterpart and are handled separately.
+
+    HC = 'HorizChecker';  VC = 'VertChecker';
+    VR = 'VisualRClick';  VL = 'VisualLClick';  VLa = 'VisualLang';  VCo = 'VisualComp';
+    AR = 'AudioRClick';   AL = 'AudioLClick';   ALa = 'AudioLang';   ACo = 'AudioComp';
+
+    Chk  = {HC, VC};
+    VMo  = {VR, VL};            AMo = {AR, AL};
+    Mo   = [VMo, AMo];
+    La   = {VLa, ALa};
+    Co   = {VCo, ACo};
+    VisC = [VMo, {VLa, VCo}];   % visual content
+    AudC = [AMo, {ALa, ACo}];   % audio content
+    VisAll = [Chk, VisC];       % everything presented visually, incl. checkerboards
+
+    avg = @(nm, s) {s, nm, 1};
+    dif = @(nm, pos, neg) {{pos, neg}, nm, [1 -1]};
+
+    C = {
+        % ---- averages against baseline (1-10 as in the original DSGNs) ----
+        avg('CheckAvg',        Chk)
+        avg('VisAvg',          VisAll)
+        avg('AudAvg',          AudC)
+        avg('RBtnAvg',         {VR, AR})
+        avg('LBtnAvg',         {VL, AL})
+        avg('CompAvg',         Co)
+        avg('MotorAvg',        Mo)
+        avg('LangAvg',         La)
+        avg('HorizCheckerAvg', {HC})
+        avg('VertCheckerAvg',  {VC})
+        % ---- within-modality: motor / language / computation (11-18) ----
+        dif('AMo_v_ALa',       AMo, {ALa})
+        dif('ALa_v_AMo',       {ALa}, AMo)
+        dif('ACo_v_ALa',       {ACo}, {ALa})
+        dif('ALa_v_ACo',       {ALa}, {ACo})
+        dif('VMo_v_VLa',       VMo, {VLa})
+        dif('VLa_v_VMo',       {VLa}, VMo)
+        dif('VCo_v_VLa',       {VCo}, {VLa})
+        dif('VLa_v_VCo',       {VLa}, {VCo})
+        % ---- modality: audio content vs visual content (19-20) ----
+        dif('Aud_v_Vis',       AudC, VisC)
+        dif('Vis_v_Aud',       VisC, AudC)
+        % ---- hand (21-22) ----
+        dif('RvLBtn',          {VR, AR}, {VL, AL})
+        dif('LvRBtn',          {VL, AL}, {VR, AR})
+        % ---- across modality: computation / motor / language (23-28) ----
+        dif('Co_v_Mo',         Co, Mo)
+        dif('Mo_v_Co',         Mo, Co)
+        dif('Co_v_La',         Co, La)
+        dif('La_v_Co',         La, Co)
+        dif('Mo_v_La',         Mo, La)
+        dif('La_v_Mo',         La, Mo)
+        % ---- checkerboards (29-36) ----
+        dif('HvVCheck',        {HC}, {VC})
+        dif('VvHCheck',        {VC}, {HC})
+        dif('Vis_v_Check',     VisC, Chk)
+        dif('Check_v_Vis',     Chk, VisC)
+        dif('VLang_v_Check',   {VLa}, Chk)
+        dif('Check_v_VLang',   Chk, {VLa})
+        dif('VCo_v_Check',     {VCo}, Chk)
+        dif('Check_v_VCo',     Chk, {VCo})
+        % ---- additions (37+) ----
+        % remaining single-condition averages vs baseline
+        avg('VisualRClickAvg', {VR})
+        avg('VisualLClickAvg', {VL})
+        avg('VisualLangAvg',   {VLa})
+        avg('VisualCompAvg',   {VCo})
+        avg('AudioRClickAvg',  {AR})
+        avg('AudioLClickAvg',  {AL})
+        avg('AudioLangAvg',    {ALa})
+        avg('AudioCompAvg',    {ACo})
+        % audio content vs EVERYTHING visual (incl. checkerboards)
+        dif('Aud_v_VisAll',    AudC, VisAll)
+        dif('VisAll_v_Aud',    VisAll, AudC)
+        % visual motor vs checkerboard (completes 33-36 for VLa/VCo)
+        dif('VMo_v_Check',     VMo, Chk)
+        dif('Check_v_VMo',     Chk, VMo)
+    };
 end
