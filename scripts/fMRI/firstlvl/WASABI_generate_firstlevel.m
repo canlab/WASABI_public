@@ -165,7 +165,11 @@ function WASABI_genfirstlvlDSGNs(fmriprep_derivdir, bidsroot, spike_def, omit_sp
     end
 
     if bySubject
+        % One failing session must not stop the whole parfor; collect a line per
+        % session and write them to a log after the loop.
+        subLogs = cell(1, numel(subs));
         parfor sub = 1:numel(subs)
+            localLog = {};
             sessions=canlab_list_subjects(fullfile(firstlvl_derivdir, subs{sub}), 'ses-*');
 
             % DSGN_process_job(tasks)
@@ -181,7 +185,7 @@ function WASABI_genfirstlvlDSGNs(fmriprep_derivdir, bidsroot, spike_def, omit_sp
                         for g = 1:numel(gzfuncs)
                             if ~exist(erase(gzfuncs{g}, '.gz'), 'file')
                                 fprintf('No unzipped .nii for %s: Unzipping...', gzfuncs{g});
-                                gunzip(gzfuncs);
+                                gunzip(gzfuncs{g});   % was gunzip(gzfuncs): re-unzipped every file each time
                             end
                         end
                     end
@@ -189,7 +193,7 @@ function WASABI_genfirstlvlDSGNs(fmriprep_derivdir, bidsroot, spike_def, omit_sp
                     % our first-level scripts don't work with .nii.gz
                     % files.
                     funcs=dir(fullfile(firstlvl_derivdir, subs{sub}, sessions{ses},'func', '**', ['*',tasks{t},'*desc-preproc_bold.nii']));
-                        
+
                     if ~isempty(funcs) % If there are scans that pertain to the task
                         % 1. Generate a DSGN structure for that task.
                         % If running one subject's session at a time, print some feedback:
@@ -197,17 +201,30 @@ function WASABI_genfirstlvlDSGNs(fmriprep_derivdir, bidsroot, spike_def, omit_sp
                         disp(['Currently processing sub-', subject, '_ses-',session,'_run-',run, '_task-', tasks{t}]);
                         % generateDSGN(funcs, firstlvl_derivdir, fmriprep_derivdir, task, spike_def, plot):
                         % the previous call passed 0 as spike_def and omitted plot, which errors at "if plot==1".
-                        DSGN=generateDSGN(funcs, firstlvl_derivdir, fmriprep_derivdir, tasks{t}, spike_def, 0);
+                        try
+                            generateDSGN(funcs, firstlvl_derivdir, fmriprep_derivdir, tasks{t}, spike_def, 0);
+                            localLog{end+1} = sprintf('OK      sub-%s_ses-%s_task-%s', subject, session, tasks{t});
+                        catch ME
+                            localLog{end+1} = sprintf('FAILED  sub-%s_ses-%s_task-%s: %s', subject, session, tasks{t}, ME.message);
+                            warning('Problem generating DSGN for sub-%s_ses-%s_task-%s: %s', subject, session, tasks{t}, ME.message);
+                        end
                     else
                         % If there is no matching task, then display this message:
                         disp(['No ', tasks{t}, ' runs for ', subs{sub}, ' session ', num2str(ses)]);
                     end
-                
+
                     close all;
                 end
-            
+
             end
+            subLogs{sub} = localLog;
         end
+        logMessages = [subLogs{:}];
+        logFile = fullfile(firstlvl_derivdir, sprintf('DSGN_generation_%s.log', datestr(now, 'yyyymmdd_HHMMSS')));
+        fid = fopen(logFile, 'w');
+        fprintf(fid, '%s\n', logMessages{:});
+        fclose(fid);
+        fprintf('%d DSGNs generated, %d failed; log: %s\n', nnz(startsWith(logMessages, 'OK')), nnz(startsWith(logMessages, 'FAILED')), logFile);
 
 
     else

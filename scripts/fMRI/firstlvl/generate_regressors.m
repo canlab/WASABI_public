@@ -56,7 +56,7 @@ function [condition_names, onsets, durations, pmods] = generate_regressors(func_
     addParameter(p, 'psychopy_durations', false, @islogical);
     parse(p, func_fname, events_fname, noise_fname, mdl_path, varargin{:});
 
-    [sub, ses, run, ~] = getBIDSSubSesRunTask(mdl_path);
+    [sub, ses, run, task] = getBIDSSubSesRunTask(mdl_path);
 
     %% 0. Import events
     events_file = dir(events_fname);
@@ -67,6 +67,11 @@ function [condition_names, onsets, durations, pmods] = generate_regressors(func_
     end
     events_dat = readtable(fullfile(events_file.folder, events_file.name), ...
         'FileType', 'text', 'Delimiter', '\t', 'TreatAsMissing', {'n/a', 'NaN'});
+
+    % Task-specific repairs of known problems in the biopac-derived events files.
+    if strcmp(task, 'distractmap')
+        events_dat = repair_distractmap_events(events_dat);
+    end
 
     % Biopac-derived audio durations span the whole SOA; prefer the psychopy-logged stimulus duration.
     if p.Results.psychopy_durations && ismember('duration_psychopy', events_dat.Properties.VariableNames)
@@ -190,6 +195,77 @@ end
 
 
 %% Helper Functions:
+function events_dat = repair_distractmap_events(events_dat)
+    % Repairs to distractmap events files (ported 2026-12 from the uncommitted
+    % Discovery copy of generate_regressors, last edited 2025-04-22).
+    %   1. 'timRating' trials are renamed 'intensity_rating_start' so all rating
+    %      events share one regressor.
+    %   2. Runs with more than 6 'nback-stimblock' rows: blocks longer than 30 s
+    %      were mislabelled and are really 'nback-nostimblock'.
+    %   3. Runs with fewer than 3 'nback-nostimblock' rows: a no-stim block whose
+    %      code was not picked up is re-inserted at the first 'nback_trial_start'
+    %      after an 'nback_instructions' row that is not followed by a block
+    %      within 3 rows. It ends at the end of the next 'nback_feedback'.
+    %   4. A 'nback-nostimblock' carrying a heat TTL picked it up from a nearby
+    %      stim block: its duration is reset to end at the next 'nback_feedback'
+    %      and its TTL columns are cleared.
+    % Differences from the Discovery version: loops run over every matching row
+    % (the Discovery loop over a column vector ran once), insertions go from the
+    % last to the first row so earlier row indices stay valid, step 4 re-finds the
+    % no-stim rows after the insertions, and missing columns are skipped.
+    tt = cellstr(string(events_dat.trial_type));
+    vars = events_dat.Properties.VariableNames;
+
+    % 1.
+    idx = endsWith(tt, 'timRating');
+    tt(idx) = strrep(tt(idx), 'timRating', 'intensity_rating_start');
+
+    % 2.
+    rows = find(contains(tt, 'nback-stimblock'));
+    if numel(rows) > 6
+        relabel = rows(events_dat.duration(rows) > 30);
+        tt(relabel) = strrep(tt(relabel), 'nback-stimblock', 'nback-nostimblock');
+    end
+    events_dat.trial_type = tt;
+
+    % 3.
+    isblock = @(T, k) any(strcmp(T.trial_type{k}, {'nback-nostimblock', 'nback-stimblock'}));
+    if nnz(contains(events_dat.trial_type, 'nback-nostimblock')) < 3
+        instr = find(strcmp(events_dat.trial_type, 'nback_instructions'));
+        for r = flipud(instr(:))'
+            if r + 3 > height(events_dat) || isblock(events_dat, r+1) || isblock(events_dat, r+2) || isblock(events_dat, r+3)
+                continue
+            end
+            startrow = find(strcmp(events_dat.trial_type(r:r+3), 'nback_trial_start'), 1);
+            if isempty(startrow), continue, end
+            target_row = r + startrow - 1;
+            blockend = find(contains(events_dat.trial_type(target_row:end), 'nback_feedback'), 1) + target_row - 1;
+            if isempty(blockend), continue, end
+            newRow = events_dat(target_row, :);
+            newRow.trial_type = {'nback-nostimblock'};
+            newRow.duration = events_dat.onset(blockend) - events_dat.onset(target_row) + events_dat.duration(blockend);
+            if ismember('temp', vars), newRow.temp = 32; end
+            events_dat = [events_dat(1:target_row, :); newRow; events_dat(target_row+1:end, :)];
+        end
+    end
+
+    % 4.
+    ttl_cols = intersect({'ttl_1', 'ttl_2', 'ttl_3', 'ttl_4', 'ttl_r1', 'ttl_r2', 'ttl_r3', 'ttl_r4', 'ttl_3-ttl_2', 'ttl_4-ttl_1'}, vars);
+    if ismember('ttl_1', vars)
+        for r = find(contains(events_dat.trial_type, 'nback-nostimblock'))'
+            if ~isnan(events_dat.ttl_1(r))
+                blockend = find(contains(events_dat.trial_type(r:end), 'nback_feedback'), 1) + r - 1;
+                if ~isempty(blockend)
+                    events_dat.duration(r) = events_dat.onset(blockend) - events_dat.onset(r) + events_dat.duration(blockend);
+                end
+                for c = ttl_cols
+                    events_dat.(c{1})(r) = NaN;
+                end
+            end
+        end
+    end
+end
+
 function validate_regressors(conditions_struct, events_dat, n_default, n_expected)
     % Errors on malformed regressors; warns on timing oddities.
     if n_default ~= n_expected
@@ -236,8 +312,10 @@ function export_noise_plots(func_fname, R, R_hdr)
     legend(R_hdr(nuisance_reg_indices), 'Interpreter', 'none');
     title('Nuisance regressors');
     fig = gcf;
-    exportgraphics(fig, fullfile(fileparts(func_fname), '_nuisance_regressor_plot.png'));
-    savefig(fullfile(fileparts(func_fname), '_nuisance_regressor_plot.fig'));
+    % Prefix plots with the run's file name so runs sharing a folder don't overwrite each other.
+    [fpath, fname] = fileparts(func_fname);
+    exportgraphics(fig, fullfile(fpath, [fname, '_nuisance_regressor_plot.png']));
+    savefig(fullfile(fpath, [fname, '_nuisance_regressor_plot.fig']));
 
     % Plot motion regressors
     figure;
@@ -245,8 +323,8 @@ function export_noise_plots(func_fname, R, R_hdr)
     legend(R_hdr(motion_reg_indices), 'Interpreter', 'none');
     title('Movement regressors');
     fig = gcf;
-    exportgraphics(fig, fullfile(fileparts(func_fname), '_movement_regressor_plot.png'));
-    savefig(fullfile(fileparts(func_fname), '_movement_regressor_plot.fig'));
+    exportgraphics(fig, fullfile(fpath, [fname, '_movement_regressor_plot.png']));
+    savefig(fullfile(fpath, [fname, '_movement_regressor_plot.fig']));
 
     close all;
 end

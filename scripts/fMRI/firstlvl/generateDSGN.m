@@ -157,8 +157,13 @@ function DSGN = processFunctionalRuns(funcs, task, spike_def, DSGN)
 
         [sub, ses, run, ~] = getBIDSSubSesRunTask(funcs(i).name);
 
-        % 1. Find the *_events.tsv file
-        events_fname = fullfile(funcs(i).folder, '*_events.tsv');
+        % 1. Find this task's *_events.tsv file (resolved to a real file name;
+        % generate_regressors errors if the pattern matches 0 or >1 files)
+        events_fname = fullfile(funcs(i).folder, sprintf('*task-%s*_events.tsv', task));
+        events_tsv = dir(events_fname);
+        if numel(events_tsv) == 1
+            events_fname = fullfile(events_tsv.folder, events_tsv.name);
+        end
 
         funcname=fullfile(['ses-' ses], 'func', ['run-', run], funcs(i).name);
         fullpath=fullfile(findParentSubDir(DSGN.modeldir), funcname);
@@ -175,11 +180,15 @@ function DSGN = processFunctionalRuns(funcs, task, spike_def, DSGN)
         model_path = fullfile(funcs(i).folder, [DSGN.modelingfilesdir filesep]);
         
         % 2. Find noise related files for the func
-        noise_fname = fullfile(funcs(i).folder, '*confounds_timeseries.tsv');
-        noise_tsv = dir(noise_fname);   % confounds_timseries.tsv regular expression search string.
-        % noise_dat = importBIDSfile(fullfile(noise_tsv.folder, noise_tsv.name));
-        noise_dat = readtable(fullfile(noise_tsv.folder, noise_tsv.name),'FileType', 'text', 'Delimiter', 'tab');
-        
+        % create_noise_regressors reads this with readtable, which cannot open a
+        % wildcard path, so resolve it to the one real confounds file for this task.
+        noise_tsv = dir(fullfile(funcs(i).folder, sprintf('*task-%s*confounds_timeseries.tsv', task)));
+        if numel(noise_tsv) ~= 1
+            error('generateDSGN:confounds', 'Expected 1 confounds_timeseries.tsv for task %s in %s, found %d.', ...
+                task, funcs(i).folder, numel(noise_tsv));
+        end
+        noise_fname = fullfile(noise_tsv.folder, noise_tsv.name);
+
 
         % 4. Generate regressors. Call a generate_WASABI_regressors function to do most of the heavy lifting.
         % Specify alternative onset-duration columns as a tuple e.g., {'name', 'ttl_2', 'ttl_3-ttl_2'}
@@ -202,8 +211,8 @@ function DSGN = processFunctionalRuns(funcs, task, spike_def, DSGN)
         end
 
         if strcmpi(task, 'distractmap')
-            events_dat.nback_prestim=events_dat(endsWith(events_dat.conditions, 'back_stim'),:).onset;
-            events_dat(endsWith(events_dat.conditions, 'timRating'),:).conditions='intensity_rating_start'; % Make sure all the rating events are called the same thing.
+            % Distractmap events (timRating rename, stim/nostim block repair) are
+            % fixed inside generate_regressors, where the events table is loaded.
             ons_dur={{'ttl_2','ttl_3-ttl_2'}, {'ttl_1', 'ttl_4-ttl_1'}, {'nback_prestim', 'ttl_1-nback_onset'}};
         end
         % This set of onsets and durations:
